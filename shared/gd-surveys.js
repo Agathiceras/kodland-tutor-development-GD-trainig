@@ -8,7 +8,8 @@
      The quiz of that module stays locked until the survey is sent, so "completed" reaches the LMS
      (and the Digital Skill Test unlocks) only after the final survey.
    - Each survey is sent once per browser (memory + localStorage + sessionStorage, via the engine's STORE).
-   - With ?dev=1 a "skip (dev)" link closes the surveys without sending anything.
+   - With ?dev=1&tdkey=<TD review key> a "skip (dev)" link closes the surveys without sending anything
+     (same review key as shared/td-gate.js; ?dev=1 alone does nothing).
    - Question ids and answer codes are NOT translated: they are the columns/values of the Google Sheet.
    - The e-mail of the start survey is also saved as 'kl-m0-identity', so shared/td-time.js
      sends it to the TD time sheet instead of a random browser id.
@@ -86,6 +87,15 @@
   function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function each(list, fn){ Array.prototype.forEach.call(list, fn); }
   function g(fn, d){ try { var v = fn(); return v === undefined ? d : v; } catch(e){ return d; } }
+  // Review mode = ?dev=1 AND the TD review key (?tdkey=...), checked with the same hash as shared/td-gate.js.
+  // Without the key, ?dev=1 does nothing here either, so tutors can't skip the surveys.
+  var DEV_KEY_HASH = '28ee6amva3o';
+  function cyrb53(str){ var h1 = 0xdeadbeef, h2 = 0x41c6ce57, i, ch; for (i = 0; i < str.length; i++){ ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); }
+  function reviewKeyOk(){
+    var q = location.search; if (!/[?&]dev=1(&|$)/.test(q)) return false;
+    var m = /[?&]tdkey=([^&]*)/.exec(q); if (!m) return false;
+    try { return cyrb53(decodeURIComponent(m[1].replace(/\+/g, ' '))) === DEV_KEY_HASH; } catch(e){ return false; }
+  }
 
   var css = '' +
   '.ksv-ov{position:fixed;inset:0;z-index:2147483000;background:rgba(17,17,17,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);overflow-y:auto;display:flex;justify-content:center;align-items:flex-start;padding:28px 16px}' +
@@ -206,7 +216,7 @@
     if (typeof MODULES === 'undefined' || !MODULES.length || typeof startQuiz !== 'function' || typeof openModule !== 'function') return;
     var ID = g(function(){ return TRAINING_ID; }, 'gd-tutor-training');
     var LANG = g(function(){ return TRAINING_LANG; }, 'pt');
-    var DEV = g(function(){ return DEV_ALLOWED; }, /[?&]dev=1(&|$)/.test(location.search));
+    var DEV = reviewKeyOk();   // "skip (dev)" only with ?dev=1&tdkey=<key> — same review key as shared/td-gate.js
     var KEY_START = 'kl-start-survey-' + ID, KEY_FINAL = 'kl-final-survey-' + ID;
     var LAST = MODULES[MODULES.length - 1];
 
